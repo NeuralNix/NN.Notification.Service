@@ -72,7 +72,7 @@ async function main() {
   // both REST and the dispatcher worker. Split into a worker-server.ts later
   // if horizontal scaling needs separate scaling profiles.
   await startKafkaPaymentConsumer();
-  // Platform connect/disconnect (Auth Server) → ShipExa-scoped bell + toast.
+  // Platform connect/disconnect (Auth Server) → Shipping Dashboard-scoped bell + toast.
   await startKafkaPlatformConnectionConsumer();
 
   const shutdown = async (signal: string) => {

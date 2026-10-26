@@ -53,11 +53,11 @@ function kindWord(platform: string): string {
 }
 
 /**
- * Turn a platform connect/disconnect event into a ShipExa-scoped notification.
+ * Turn a platform connect/disconnect event into a Shipping Dashboard-scoped notification.
  *
  * The notification is a tenant BROADCAST (userId = null) with category
  * `shipping`, which the access model (CATEGORY_DASHBOARDS.shipping = ['ecommerce'])
- * scopes to exactly the users who can open the ShipExa dashboard — both in the
+ * scopes to exactly the users who can open the Shipping Dashboard — both in the
  * bell history (persisted) and as a realtime toast (requiredDashboards).
  */
 export async function dispatchPlatformConnectionEvent(evt: PlatformConnectionEvent): Promise<void> {
@@ -79,8 +79,8 @@ export async function dispatchPlatformConnectionEvent(evt: PlatformConnectionEve
 
   const title = connected ? `${name} connected` : `${name} disconnected`;
   const message = connected
-    ? `${name} ${kind} was connected to ShipExa.`
-    : `${name} ${kind} was disconnected from ShipExa${reason}.`;
+    ? `${name} ${kind} was connected to the Shipping Dashboard.`
+    : `${name} ${kind} was disconnected from the Shipping Dashboard${reason}.`;
   const severity: 'success' | 'warn' = connected ? 'success' : 'warn';
   const actionUrl = '/shipping/settings';
 
@@ -94,7 +94,7 @@ export async function dispatchPlatformConnectionEvent(evt: PlatformConnectionEve
     actorUserId: evt.data?.userId ?? null,
   };
 
-  // 1. Persisted bell history (broadcast scoped to ShipExa via category).
+  // 1. Persisted bell history (broadcast scoped to Shipping Dashboard via category).
   try {
     await notificationService.create({
       tenantId: evt.tenantId,

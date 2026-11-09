@@ -30,6 +30,7 @@ import { listNotificationRecipients, type NotificationRecipient } from '@/client
 import { getOrganizationName } from '@/clients/organizationClient';
 import { requiredDashboardsFor } from '@/access/dashboardAccess';
 import logger from '@/utils/logger';
+import { DIGEST_TEMPLATE_SLUG, readDigest, renderDigestHtml, renderDigestText } from './digestEmail';
 
 export const ADMIN_NOTIFICATION_TEMPLATE_SLUG = 'admin-notification-alert';
 
@@ -236,7 +237,7 @@ export async function sendNotificationEmails(n: Notification): Promise<void> {
     const severityLabel = SEVERITY_LABELS[severity] ?? titleCase(severity);
     const actionUrl = toAbsoluteUrl(n.actionUrl, n.tenantId);
 
-    const templateData = {
+    const templateData: Record<string, unknown> = {
       // The worker re-renders the template's own subject at send time, so
       // this value is what lands in the Email Log row. Without it the log
       // shows the consumer's "Notification: <slug>" placeholder.
@@ -256,13 +257,24 @@ export async function sendNotificationEmails(n: Notification): Promise<void> {
       // saw this or it was addressed to one person.
       audience: n.userId ? 'A single user' : 'Everyone in the organization',
     };
+    // A work-list notification (data.emailDigest) is emailed as the list
+    // itself, readable without signing in — see digestEmail.ts.
+    const digest = readDigest(n.data);
+    const templateType = digest ? DIGEST_TEMPLATE_SLUG : ADMIN_NOTIFICATION_TEMPLATE_SLUG;
+    if (digest) {
+      Object.assign(templateData, {
+        subject: `${n.title}`,
+        digestHtml: renderDigestHtml(digest),
+        digestText: renderDigestText(digest),
+      });
+    }
     // One email per person: a shared To: line would show every recipient's
     // address to everyone else, and not all of them are admins.
     for (const r of recipients) {
       await publishEmailRequest({
         tenantId: n.tenantId,
         to: [r.email],
-        templateType: ADMIN_NOTIFICATION_TEMPLATE_SLUG,
+        templateType,
         // Warn/error alerts jump the send queue ahead of routine info mail.
         priority: severity === 'error' || severity === 'warn' ? 'high' : 'normal',
         templateData,
@@ -271,7 +283,7 @@ export async function sendNotificationEmails(n: Notification): Promise<void> {
 
     logger.info(
       '[notification-email] Queued %s for notification %s (category=%s severity=%s) to %d recipient(s)',
-      ADMIN_NOTIFICATION_TEMPLATE_SLUG, n.id, category, severity, recipients.length,
+      templateType, n.id, category, severity, recipients.length,
     );
   } catch (err: any) {
     // Swallow: the notification itself is already persisted and is the

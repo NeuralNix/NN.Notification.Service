@@ -313,6 +313,60 @@ export class NotificationService {
     return true;
   }
 
+  /// Bulk `dismiss`: only ids this user can actually see are touched, so a
+  /// list of foreign ids does nothing. Returns how many were hidden.
+  async dismissMany(
+    ids: string[],
+    tenantId: string,
+    userId: string,
+    allowedCategories?: NotificationCategory[] | null,
+  ): Promise<number> {
+    const visible = await this.visibleIds(ids, tenantId, userId, allowedCategories);
+    if (visible.length === 0) return 0;
+    await prisma.$transaction([
+      prisma.notificationDismissal.createMany({
+        data: visible.map((notificationId) => ({ notificationId, userId })),
+        skipDuplicates: true,
+      }),
+      prisma.notificationReceipt.createMany({
+        data: visible.map((notificationId) => ({ notificationId, userId })),
+        skipDuplicates: true,
+      }),
+    ]);
+    return visible.length;
+  }
+
+  /// Bulk `restore` (Undo after a bulk delete).
+  async restoreMany(
+    ids: string[],
+    tenantId: string,
+    userId: string,
+    allowedCategories?: NotificationCategory[] | null,
+  ): Promise<number> {
+    const visible = await this.visibleIds(ids, tenantId, userId, allowedCategories);
+    if (visible.length === 0) return 0;
+    const r = await prisma.notificationDismissal.deleteMany({
+      where: { userId, notificationId: { in: visible } },
+    });
+    return r.count;
+  }
+
+  private async visibleIds(
+    ids: string[],
+    tenantId: string,
+    userId: string,
+    allowedCategories?: NotificationCategory[] | null,
+  ): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const sinceAt = await this.getOrCreateCutoff(tenantId, userId);
+    const visibility = await this.buildVisibility(tenantId, userId, allowedCategories);
+    const rows = await prisma.notification.findMany({
+      where: { id: { in: ids }, AND: [{ OR: visibility }, { createdAt: { gte: sinceAt } }] },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  }
+
   private async findVisible(
     id: string,
     tenantId: string,

@@ -10,6 +10,13 @@ function tenant(req: Request) {
 }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** `{ ids: string[] }` → unique valid UUIDs, or null when malformed. */
+function bulkIds(req: Request): string[] | null {
+  const raw = req.body?.ids;
+  if (!Array.isArray(raw) || raw.length > 500) return null;
+  return [...new Set(raw.filter((v): v is string => typeof v === 'string' && UUID_RE.test(v)))];
+}
+
 function user(req: Request) {
   return req.user!.userId;
 }
@@ -122,6 +129,24 @@ export class NotificationController {
     const ok = await service.restore(req.params.id, tenant(req), user(req), await allowed(req));
     if (!ok) return res.status(404).json({ message: 'Notification not found' });
     res.json({ success: true });
+  }
+
+  // POST /bulk-delete { ids } — soft delete many, for the caller only.
+  async dismissMany(req: Request, res: Response) {
+    const ids = bulkIds(req);
+    if (!ids) return res.status(400).json({ message: 'ids must be an array of up to 500 notification ids' });
+    if (!user(req)) return res.status(401).json({ message: 'Unauthorized' });
+    const deleted = await service.dismissMany(ids, tenant(req), user(req), await allowed(req));
+    res.json({ deleted });
+  }
+
+  // POST /bulk-restore { ids } — undo a bulk delete.
+  async restoreMany(req: Request, res: Response) {
+    const ids = bulkIds(req);
+    if (!ids) return res.status(400).json({ message: 'ids must be an array of up to 500 notification ids' });
+    if (!user(req)) return res.status(401).json({ message: 'Unauthorized' });
+    const restored = await service.restoreMany(ids, tenant(req), user(req), await allowed(req));
+    res.json({ restored });
   }
 
   async markAllRead(req: Request, res: Response) {

@@ -173,6 +173,7 @@ export class NotificationService {
       ],
       category: q.category,
     };
+    if (q.userId) where.dismissals = { none: { userId: q.userId } };
     if (q.isRead !== undefined && q.userId) {
       // Filter by the per-user receipt rather than the legacy row-level flag.
       where.receipts = q.isRead
@@ -209,6 +210,7 @@ export class NotificationService {
           { createdAt: { gte: sinceAt } },
         ],
         receipts: { none: { userId } },
+        dismissals: { none: { userId } },
       },
     });
   }
@@ -260,6 +262,7 @@ export class NotificationService {
           { createdAt: { gte: sinceAt } },
         ],
         receipts: { none: { userId } },
+        dismissals: { none: { userId } },
       },
       select: { id: true },
     });
@@ -269,6 +272,59 @@ export class NotificationService {
       skipDuplicates: true,
     });
     return result.count;
+  }
+
+  /// Soft delete for ONE user: hides the notification from their bell and
+  /// list. A broadcast stays visible to everyone else; nothing is deleted.
+  /// Also counts as read, so a hidden row never props up the unread badge.
+  async dismiss(
+    id: string,
+    tenantId: string,
+    userId: string,
+    allowedCategories?: NotificationCategory[] | null,
+  ): Promise<boolean> {
+    const n = await this.findVisible(id, tenantId, userId, allowedCategories);
+    if (!n) return false;
+    await prisma.$transaction([
+      prisma.notificationDismissal.upsert({
+        where: { notificationId_userId: { notificationId: id, userId } },
+        create: { notificationId: id, userId },
+        update: {},
+      }),
+      prisma.notificationReceipt.upsert({
+        where: { notificationId_userId: { notificationId: id, userId } },
+        create: { notificationId: id, userId },
+        update: {},
+      }),
+    ]);
+    return true;
+  }
+
+  /// Undo `dismiss` (the bell's "Undo").
+  async restore(
+    id: string,
+    tenantId: string,
+    userId: string,
+    allowedCategories?: NotificationCategory[] | null,
+  ): Promise<boolean> {
+    const n = await this.findVisible(id, tenantId, userId, allowedCategories);
+    if (!n) return false;
+    await prisma.notificationDismissal.deleteMany({ where: { notificationId: id, userId } });
+    return true;
+  }
+
+  private async findVisible(
+    id: string,
+    tenantId: string,
+    userId: string,
+    allowedCategories?: NotificationCategory[] | null,
+  ) {
+    const sinceAt = await this.getOrCreateCutoff(tenantId, userId);
+    const visibility = await this.buildVisibility(tenantId, userId, allowedCategories);
+    return prisma.notification.findFirst({
+      where: { id, AND: [{ OR: visibility }, { createdAt: { gte: sinceAt } }] },
+      select: { id: true },
+    });
   }
 }
 

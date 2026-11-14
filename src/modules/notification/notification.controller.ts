@@ -8,6 +8,8 @@ import logger from '@/utils/logger';
 function tenant(req: Request) {
   return req.user!.tenantId!;
 }
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function user(req: Request) {
   return req.user!.userId;
 }
@@ -104,6 +106,22 @@ export class NotificationController {
     const n = await service.markRead(req.params.id, tenant(req), user(req), await allowed(req));
     if (!n) return res.status(404).json({ message: 'Notification not found' });
     res.json(n);
+  }
+
+  // DELETE /:id — soft delete for the caller only.
+  async dismiss(req: Request, res: Response) {
+    if (!UUID_RE.test(req.params.id) || !user(req)) return res.status(404).json({ message: 'Notification not found' });
+    const ok = await service.dismiss(req.params.id, tenant(req), user(req), await allowed(req));
+    if (!ok) return res.status(404).json({ message: 'Notification not found' });
+    res.json({ success: true });
+  }
+
+  // POST /:id/restore — undo a soft delete.
+  async restore(req: Request, res: Response) {
+    if (!UUID_RE.test(req.params.id) || !user(req)) return res.status(404).json({ message: 'Notification not found' });
+    const ok = await service.restore(req.params.id, tenant(req), user(req), await allowed(req));
+    if (!ok) return res.status(404).json({ message: 'Notification not found' });
+    res.json({ success: true });
   }
 
   async markAllRead(req: Request, res: Response) {

@@ -66,6 +66,7 @@ model Notification {
   updatedAt   DateTime              @updatedAt
 
   receipts    NotificationReceipt[]
+  dismissals  NotificationDismissal[]
 
   @@index([tenantId, isRead, createdAt])
   @@index([tenantId, userId, createdAt])
@@ -87,6 +88,21 @@ model NotificationReceipt {
   @@id([notificationId, userId])
   @@index([userId, readAt])
   @@map("NotificationReceipts")
+}
+
+/// Per-user SOFT delete. A row means `userId` removed the notification from
+/// their own bell / notifications list. The notification itself is untouched,
+/// so everyone else who can see a broadcast still sees it.
+model NotificationDismissal {
+  notificationId String       @db.Uuid
+  userId         String       @db.Uuid
+  dismissedAt    DateTime     @default(now())
+
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, userId])
+  @@index([userId])
+  @@map("NotificationDismissals")
 }
 
 /// Per-user, per-tenant cutoff that anchors the earliest notification a user

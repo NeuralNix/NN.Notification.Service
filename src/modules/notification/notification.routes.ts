@@ -11,5 +11,7 @@ router.get('/', (req, res) => controller.list(req, res));
 router.get('/unread-count', (req, res) => controller.unreadCount(req, res));
 router.patch('/read-all', (req, res) => controller.markAllRead(req, res));
 router.patch('/:id/read', (req, res) => controller.markRead(req, res));
+router.delete('/:id', (req, res) => controller.dismiss(req, res));
+router.post('/:id/restore', (req, res) => controller.restore(req, res));
 
 export default router;

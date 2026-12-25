@@ -101,7 +101,7 @@ export function renderDigestHtml(d: EmailDigest): string {
 <h3 style="margin:0;font-size:16px;line-height:1.35;color:#111827;">${i + 1}. ${escapeHtml(s.heading)}</h3>
 ${todo}${facts}</div>`;
   });
-  const more = d.more ? `<p style="font-size:14px;color:#374151;">…and ${d.more} more in Agent → Alerts.</p>` : '';
+  const more = d.more ? `<p style="font-size:14px;color:#374151;">…and ${d.more} more on the Customer Care Board.</p>` : '';
   const intro = d.intro ? `<p style="font-size:15px;line-height:1.6;color:#1f2937;margin:0 0 18px;">${escapeHtml(d.intro)}</p>` : '';
   const footer = d.footer.map((f) => `<p style="font-size:13px;line-height:1.5;color:#4b5563;margin:8px 0;">${escapeHtml(f)}</p>`).join('');
   return `${intro}${sections.join('\n')}${more}${footer}`;
@@ -119,7 +119,7 @@ export function renderDigestText(d: EmailDigest): string {
     s.facts.forEach(([k, v]) => out.push(`   ${plain(k)}: ${plain(v)}`));
     out.push('');
   });
-  if (d.more) out.push(`…and ${d.more} more in Agent → Alerts.`, '');
+  if (d.more) out.push(`…and ${d.more} more on the Customer Care Board.`, '');
   d.footer.forEach((f) => out.push(plain(f)));
   return out.join('\n').trim();
 }

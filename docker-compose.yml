@@ -9,6 +9,8 @@ services:
     env_file:
       - .env
     environment:
+      # Node allows 250 ms per address by default; one lost packet then fails outbound calls with ETIMEDOUT.
+      - NODE_OPTIONS=--network-family-autoselection-attempt-timeout=2500
       - NOTIFICATION_PROXY_SECRET=platform-notification-proxy-20260423
     networks:
       - nn-backend-network
